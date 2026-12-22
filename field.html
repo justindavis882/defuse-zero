@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DEFUSE // ZERO — Field Agent</title>
+  <link rel="stylesheet" href="css/styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+      }
+    }
+  </script>
+  <style>
+    .hud {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 0.75rem; padding: 0.75rem 1.25rem; background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+    .hud-group { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+    .timer { font-size: 1.4rem; font-weight: 800; color: #f87171; letter-spacing: 0.08em; }
+    .strikes { font-size: 0.9rem; color: #fbbf24; }
+    .field-grid {
+      display: grid; grid-template-columns: 1.2fr 1fr; gap: 1rem;
+      max-width: 1280px; margin: 1rem auto; padding: 0 1.25rem;
+    }
+    @media (max-width: 960px) { .field-grid { grid-template-columns: 1fr; } }
+    #canvasWrap {
+      position: relative; height: 520px; border-radius: 10px; overflow: hidden;
+      border: 1px solid var(--border); background: #070b18;
+    }
+    .cam-bar {
+      position: absolute; bottom: 0.75rem; left: 50%; transform: translateX(-50%);
+      display: flex; gap: 0.4rem; background: rgba(15, 23, 42, 0.85);
+      padding: 0.35rem; border-radius: 8px; border: 1px solid var(--border);
+    }
+    .cam-bar button {
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 5px; padding: 0.3rem 0.65rem; font-family: inherit; font-size: 0.75rem; cursor: pointer;
+    }
+    .modules { display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem; }
+    @media (max-width: 640px) { .modules { grid-template-columns: 1fr; } }
+    .mod {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 0.9rem;
+    }
+    .mod.solved { border-color: var(--ok); }
+    .mod-head { display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--muted); margin-bottom: 0.6rem; }
+    .wire-row { display: flex; flex-direction: column; gap: 0.4rem; }
+    .wire-btn {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 0.45rem 0.7rem; border-radius: 6px; border: 1px solid rgba(255,255,255,0.15);
+      font-family: inherit; font-weight: 700; color: #fff; cursor: pointer;
+    }
+    .wire-btn.cut { opacity: 0.35; text-decoration: line-through; cursor: default; }
+    .keypad-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.45rem; }
+    .key-btn {
+      padding: 0.85rem; font-size: 1.4rem; background: var(--surface-2); color: var(--text);
+      border: 1px solid var(--border); border-radius: 6px; cursor: pointer;
+    }
+    .key-btn.pressed { background: var(--accent); border-color: var(--accent-hi); }
+    .cipher-box {
+      background: var(--bg); border: 1px solid var(--accent); border-radius: 6px;
+      padding: 0.6rem; text-align: center; font-size: 1.35rem; letter-spacing: 0.25em;
+      color: var(--accent-hi); margin-bottom: 0.5rem;
+    }
+    .pin-row { display: flex; gap: 0.4rem; }
+    .pin-row input { width: 100%; font-size: 1rem; padding: 0.45rem 0.6rem; }
+    .switch-row { display: flex; gap: 0.5rem; margin-bottom: 0.6rem; }
+    .sw-btn {
+      flex: 1; padding: 0.6rem; font-family: inherit; font-weight: 700;
+      border-radius: 6px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); cursor: pointer;
+    }
+    .sw-btn.on { background: var(--ok); color: #052e16; }
+    .edge-strip {
+      max-width: 1280px; margin: 0.85rem auto 0; padding: 0 1.25rem;
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0.6rem;
+    }
+    .edge-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+      padding: 0.55rem 0.75rem; font-size: 0.82rem;
+    }
+    .edge-card strong { color: var(--accent-hi); display: block; font-size: 0.7rem; }
+    .banner {
+      display: none; position: fixed; inset: 0; background: rgba(5, 0, 31, 0.9);
+      align-items: center; justify-content: center; z-index: 50; text-align: center; padding: 1.5rem;
+    }
+    .banner.show { display: flex; }
+  </style>
+</head>
+<body>
+  <header class="hud">
+    <div class="hud-group">
+      <a class="btn secondary" href="index.html">← Hub</a>
+      <span>SEED: <strong id="seedLabel"></strong></span>
+      <a id="deskLink" class="btn secondary" target="_blank">Open Desk Manual</a>
+    </div>
+    <div class="hud-group">
+      <span class="strikes" id="strikesLabel">STRIKES: 0 / 3</span>
+      <span class="timer" id="timerLabel">05:00</span>
+      <button id="muteBtn" class="btn secondary">SFX: ON</button>
+    </div>
+  </header>
+
+  <section class="edge-strip">
+    <div class="edge-card"><strong>SERIAL</strong><span id="edgeSerial"></span></div>
+    <div class="edge-card"><strong>BATTERIES</strong><span id="edgeBatteries"></span></div>
+    <div class="edge-card"><strong>INDICATORS</strong><span id="edgeIndicators"></span></div>
+    <div class="edge-card"><strong>BACK ERROR</strong><span id="edgeError"></span></div>
+  </section>
+
+  <main class="field-grid">
+    <div id="canvasWrap">
+      <div class="cam-bar">
+        <button data-cam="front">Front</button>
+        <button data-cam="left">Left</button>
+        <button data-cam="right">Right</button>
+        <button data-cam="back">Back</button>
+        <button data-cam="top">Top</button>
+      </div>
+    </div>
+
+    <div class="modules">
+      <article class="mod" id="modWires">
+        <div class="mod-head"><span>01 // WIRES</span><span id="stWires">PENDING</span></div>
+        <div class="wire-row" id="wireList"></div>
+      </article>
+
+      <article class="mod" id="modKeypad">
+        <div class="mod-head"><span>02 // KEYPAD</span><span id="stKeypad">PENDING</span></div>
+        <div class="keypad-grid" id="keypadGrid"></div>
+      </article>
+
+      <article class="mod" id="modCode">
+        <div class="mod-head"><span>03 // CODE SCREEN</span><span id="stCode">PENDING</span></div>
+        <div class="cipher-box" id="cipherText">----</div>
+        <div class="pin-row">
+          <input id="pinInput" type="text" maxlength="4" placeholder="4-DIGIT PIN" />
+          <button id="pinSubmit" class="btn primary">VERIFY</button>
+        </div>
+      </article>
+
+      <article class="mod" id="modSwitches">
+        <div class="mod-head"><span>04 // SAFETY BUS</span><span id="stSwitches">PENDING</span></div>
+        <div class="switch-row">
+          <button class="sw-btn" data-sw="A">SW-A: OFF</button>
+          <button class="sw-btn" data-sw="B">SW-B: OFF</button>
+          <button class="sw-btn" data-sw="C">SW-C: OFF</button>
+        </div>
+        <button id="commitSwitches" class="btn accent" style="width:100%">COMMIT BUS</button>
+      </article>
+    </div>
+  </main>
+
+  <div class="banner" id="endBanner">
+    <div class="panel" style="max-width:420px">
+      <h2 id="endTitle"></h2>
+      <p id="endReason" class="subtitle"></p>
+      <a class="btn primary" href="index.html">New Mission Seed</a>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from "three";
+    import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+    import { getSeedFromURL, generateBombState } from "./js/seed-core.js";
+    import { sfx } from "./js/sfx.js";
+    import { createMissionChannel } from "./js/sync.js";
+
+    const seed = getSeedFromURL();
+    const state = generateBombState(seed);
+
+    document.getElementById("seedLabel").textContent = seed;
+    document.getElementById("deskLink").href = `desk.html?seed=${encodeURIComponent(seed)}`;
+    document.getElementById("edgeSerial").textContent = state.edgework.serial;
+    document.getElementById("edgeBatteries").textContent = state.edgework.batteries;
+    document.getElementById("edgeIndicators").textContent =
+      Object.entries(state.edgework.indicators).filter(([, v]) => v).map(([k]) => k).join(", ") || "NONE";
+    document.getElementById("edgeError").textContent = state.edgework.errorCode;
+
+    // Audio controls
+    const muteBtn = document.getElementById("muteBtn");
+    const syncMuteLabel = () => {
+      muteBtn.textContent = sfx.isMuted() ? "SFX: OFF" : "SFX: ON";
+    };
+    syncMuteLabel();
+    muteBtn.addEventListener("click", () => {
+      sfx.toggleMute();
+      syncMuteLabel();
+    });
+
+    // Game state + BroadcastChannel telemetry
+    let strikes = 0;
+    let timeLeft = 300;
+    let ended = false;
+    let lastEventReason = "Armed";
+    const solved = { wires: false, keypad: false, code: false, switches: false };
+
+    const sync = createMissionChannel(seed, (msg) => {
+      if (msg.type === "REQUEST_STATE") pushSnapshot();
+    });
+
+    function pushSnapshot() {
+      sync.post("STATE", {
+        strikes,
+        timeLeft,
+        ended,
+        solved: { ...solved },
+        lastReason: lastEventReason
+      });
+    }
+
+    function strike(reason) {
+      if (ended) return;
+      strikes++;
+      lastEventReason = reason;
+      sfx.strike();
+      document.getElementById("strikesLabel").textContent = `STRIKES: ${strikes} / 3`;
+      pushSnapshot();
+      if (strikes >= 3) finish(false, `3 strikes reached (${reason}).`);
+    }
+
+    function markSolved(key, elId, stId) {
+      solved[key] = true;
+      lastEventReason = `${key.toUpperCase()} disarmed`;
+      document.getElementById(elId).classList.add("solved");
+      document.getElementById(stId).textContent = "DISARMED";
+      pushSnapshot();
+      if (Object.values(solved).every(Boolean)) {
+        finish(true, "All 4 subsystems neutralized.");
+      } else {
+        sfx.moduleSolved();
+      }
+    }
+
+    function finish(win, reason) {
+      ended = true;
+      lastEventReason = reason;
+      if (win) sfx.victory();
+      else sfx.detonate();
+      sync.post("ENDED", { win, reason, strikes, timeLeft, solved: { ...solved } });
+      document.getElementById("endTitle").textContent = win ? "BOMB DEFUSED" : "DETONATION";
+      document.getElementById("endTitle").style.color = win ? "#22c55e" : "#ef4444";
+      document.getElementById("endReason").textContent = reason;
+      document.getElementById("endBanner").classList.add("show");
+    }
+
+    setInterval(() => {
+      if (ended) return;
+      timeLeft = Math.max(0, timeLeft - 1);
+      const m = String(Math.floor(timeLeft / 60)).padStart(2, "0");
+      const s = String(timeLeft % 60).padStart(2, "0");
+      document.getElementById("timerLabel").textContent = `${m}:${s}`;
+      sfx.tick(timeLeft <= 30);
+      sync.post("TICK", { timeLeft, strikes, ended, solved: { ...solved } });
+      if (timeLeft === 0) finish(false, "Timer expired.");
+    }, 1000);
+
+    window.addEventListener("beforeunload", () => sync.close());
+
+    // Module 01: Wires
+    const wireColors = { RED: "#dc2626", BLUE: "#2563eb", YELLOW: "#ca8a04", WHITE: "#cbd5e1", BLACK: "#334155" };
+    const wireList = document.getElementById("wireList");
+    state.modules.wires.colors.forEach((color, idx) => {
+      const btn = document.createElement("button");
+      btn.className = "wire-btn";
+      btn.style.background = wireColors[color];
+      btn.textContent = `WIRE ${idx + 1} // ${color}`;
+      btn.addEventListener("click", () => {
+        if (ended || solved.wires || btn.classList.contains("cut")) return;
+        btn.classList.add("cut");
+        sfx.wireSnip();
+        if (idx === state.modules.wires.cutIndex) markSolved("wires", "modWires", "stWires");
+        else strike(`Wrong wire cut (#${idx + 1})`);
+      });
+      wireList.appendChild(btn);
+    });
+
+    // Module 02: Keypad
+    const keypadGrid = document.getElementById("keypadGrid");
+    let keypadIndex = 0;
+    state.modules.keypad.glyphs.forEach((glyph) => {
+      const btn = document.createElement("button");
+      btn.className = "key-btn";
+      btn.textContent = glyph;
+      btn.addEventListener("click", () => {
+        if (ended || solved.keypad || btn.classList.contains("pressed")) return;
+        const expected = state.modules.keypad.solution[keypadIndex];
+        if (glyph === expected) {
+          btn.classList.add("pressed");
+          sfx.keypadStep(keypadIndex);
+          keypadIndex++;
+          if (keypadIndex === 4) markSolved("keypad", "modKeypad", "stKeypad");
+        } else {
+          keypadIndex = 0;
+          keypadGrid.querySelectorAll(".key-btn").forEach((b) => b.classList.remove("pressed"));
+          strike("Keypad sequence reset");
+        }
+      });
+      keypadGrid.appendChild(btn);
+    });
+
+    // Module 03: Code Screen
+    document.getElementById("cipherText").textContent = state.modules.code.cipherWord;
+    document.getElementById("pinSubmit").addEventListener("click", () => {
+      if (ended || solved.code) return;
+      const val = document.getElementById("pinInput").value.trim();
+      if (val === state.modules.code.pin) markSolved("code", "modCode", "stCode");
+      else strike("Invalid PIN");
+    });
+
+    // Module 04: Safety Switches
+    const swState = { A: false, B: false, C: false };
+    document.querySelectorAll(".sw-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const k = btn.dataset.sw;
+        swState[k] = !swState[k];
+        btn.classList.toggle("on", swState[k]);
+        btn.textContent = `SW-${k}: ${swState[k] ? "ON" : "OFF"}`;
+        sfx.switchFlip(swState[k]);
+      });
+    });
+    document.getElementById("commitSwitches").addEventListener("click", () => {
+      if (ended || solved.switches) return;
+      const sol = state.modules.switches.solution;
+      if (swState.A === sol.A && swState.B === sol.B && swState.C === sol.C) {
+        markSolved("switches", "modSwitches", "stSwitches");
+      } else {
+        strike("Safety bus mismatch");
+      }
+    });
+
+    // Three.js 3D Bomb Canvas
+    const wrap = document.getElementById("canvasWrap");
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(45, wrap.clientWidth / wrap.clientHeight, 0.1, 100);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(wrap.clientWidth, wrap.clientHeight);
+    wrap.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+
+    scene.add(new THREE.AmbientLight(0x94a3b8, 1.4));
+    const keyLight = new THREE.DirectionalLight(0x60a5fa, 2.2);
+    keyLight.position.set(5, 7, 6);
+    scene.add(keyLight);
+
+    const casing = new THREE.Mesh(
+      new THREE.BoxGeometry(3.2, 2.1, 2.4),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.55, roughness: 0.35 })
+    );
+    scene.add(casing);
+
+    // Back error plate texture
+    const errCanvas = document.createElement("canvas");
+    errCanvas.width = 512; errCanvas.height = 256;
+    const ectx = errCanvas.getContext("2d");
+    ectx.fillStyle = "#0f172a"; ectx.fillRect(0, 0, 512, 256);
+    ectx.strokeStyle = "#3b82f6"; ectx.lineWidth = 8; ectx.strokeRect(10, 10, 492, 236);
+    ectx.fillStyle = "#60a5fa"; ectx.font = "bold 42px monospace";
+    ectx.fillText(`SN: ${state.edgework.serial}`, 36, 95);
+    ectx.fillStyle = "#f87171"; ectx.font = "bold 64px monospace";
+    ectx.fillText(state.edgework.errorCode, 36, 185);
+    const backPlate = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.6, 1.3),
+      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(errCanvas) })
+    );
+    backPlate.position.set(0, 0, -1.21);
+    backPlate.rotation.y = Math.PI;
+    scene.add(backPlate);
+
+    // Top wires visual
+    state.modules.wires.colors.forEach((c, i) => {
+      const mesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.06, 0.06, 2.2, 12),
+        new THREE.MeshStandardMaterial({ color: wireColors[c] })
+      );
+      mesh.rotation.x = Math.PI / 2;
+      mesh.position.set(-1.0 + i * 0.5, 1.12, 0);
+      scene.add(mesh);
+    });
+
+    const presets = {
+      front: [0, 1.8, 5.2],
+      left: [-5.2, 1.5, 0],
+      right: [5.2, 1.5, 0],
+      back: [0, 1.2, -5.2],
+      top: [0, 6.2, 0.2]
+    };
+    function setCam(name) {
+      const [x, y, z] = presets[name] || presets.front;
+      camera.position.set(x, y, z);
+      controls.target.set(0, 0, 0);
+      controls.update();
+    }
+    setCam("front");
+    document.querySelectorAll("[data-cam]").forEach((b) => b.addEventListener("click", () => {
+      sfx.switchFlip(true);
+      setCam(b.dataset.cam);
+    }));
+
+    function animate() {
+      requestAnimationFrame(animate);
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>

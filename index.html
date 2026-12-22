@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DEFUSE // ZERO — Mission Briefing</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <main class="shell">
+    <header class="hero">
+      <div class="badge">OFFLINE DETERMINISTIC BUILD // v1.0</div>
+      <h1>DEFUSE // ZERO</h1>
+      <p class="subtitle">
+        Two-screen cooperative bomb defusal. Generate a mission seed, launch
+        <strong>Field Agent</strong> on one screen and <strong>Desk Agent</strong> on the other.
+      </p>
+    </header>
+
+    <section class="panel seed-panel">
+      <label for="seedInput">MISSION SEED</label>
+      <div class="seed-row">
+        <input id="seedInput" type="text" maxlength="7" placeholder="K9X-42A" autocomplete="off" />
+        <button id="btnGen" class="btn secondary">Randomize</button>
+        <button id="btnCopy" class="btn secondary">Copy Seed</button>
+      </div>
+      <div class="launch-grid">
+        <a id="launchField" class="btn primary" href="field.html">Launch Field Agent (3D Bomb)</a>
+        <a id="launchDesk" class="btn accent" href="desk.html">Launch Desk Agent (Manual)</a>
+      </div>
+      <p id="statusMsg" class="status-msg"></p>
+    </section>
+
+    <section class="panel instructions">
+      <h2>How It Works</h2>
+      <ol>
+        <li>Both players enter the exact same <strong>6-character seed</strong> (or share the link).</li>
+        <li><strong>Field Agent</strong> inspects the 3D bomb (serial number, batteries, indicators, and back error code) and interacts with the 4 modules.</li>
+        <li><strong>Desk Agent</strong> uses the Field Manual and Decoder Terminal to look up rules, reverse-shift the cipher word, and guide every action.</li>
+        <li>No server is required—every seed deterministically generates the same solvable bomb.</li>
+      </ol>
+    </section>
+  </main>
+
+  <script type="module">
+    import { randomSeed } from "./js/seed-core.js";
+
+    const seedInput = document.getElementById("seedInput");
+    const launchField = document.getElementById("launchField");
+    const launchDesk = document.getElementById("launchDesk");
+    const statusMsg = document.getElementById("statusMsg");
+
+    function normalize(val) {
+      return val.toUpperCase().replace(/[^A-Z0-9-]/g, "");
+    }
+
+    function syncLinks() {
+      const seed = normalize(seedInput.value) || randomSeed();
+      seedInput.value = seed;
+      const q = `?seed=${encodeURIComponent(seed)}`;
+      launchField.href = `field.html${q}`;
+      launchDesk.href = `desk.html${q}`;
+    }
+
+    document.getElementById("btnGen").addEventListener("click", () => {
+      seedInput.value = randomSeed();
+      syncLinks();
+      statusMsg.textContent = "New deterministic seed generated.";
+    });
+
+    document.getElementById("btnCopy").addEventListener("click", async () => {
+      syncLinks();
+      await navigator.clipboard.writeText(seedInput.value);
+      statusMsg.textContent = `Copied seed ${seedInput.value} to clipboard.`;
+    });
+
+    seedInput.addEventListener("input", () => {
+      const q = `?seed=${encodeURIComponent(normalize(seedInput.value))}`;
+      launchField.href = `field.html${q}`;
+      launchDesk.href = `desk.html${q}`;
+    });
+
+    // Initialize from URL or generate fresh
+    const initial = new URLSearchParams(location.search).get("seed");
+    seedInput.value = initial ? normalize(initial) : randomSeed();
+    syncLinks();
+  </script>
+</body>
+</html>

@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DEFUSE // ZERO — Desk Manual & Decoder</title>
+  <link rel="stylesheet" href="css/styles.css" />
+  <style>
+    .top-bar {
+      display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between;
+      padding: 0.75rem 1.25rem; background: var(--surface); border-bottom: 1px solid var(--border);
+    }
+    .edge-strip {
+      max-width: 1120px; margin: 0.85rem auto 0; padding: 0 1.25rem;
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0.6rem;
+    }
+    .edge-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+      padding: 0.55rem 0.75rem; font-size: 0.82rem;
+    }
+    .edge-card strong { color: var(--accent-hi); display: block; font-size: 0.7rem; }
+    .desk-grid {
+      max-width: 1120px; margin: 1.25rem auto; padding: 0 1.25rem;
+      display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;
+    }
+    @media (max-width: 860px) { .desk-grid { grid-template-columns: 1fr; } }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; margin-top: 0.5rem; }
+    th, td { border: 1px solid var(--border); padding: 0.45rem 0.6rem; text-align: left; }
+    th { background: var(--surface-2); color: var(--accent-hi); }
+    .tool-row { display: flex; gap: 0.5rem; margin-top: 0.6rem; flex-wrap: wrap; }
+    .tool-row input, .tool-row select {
+      background: var(--bg); color: var(--text); border: 1px solid var(--border);
+      border-radius: 6px; padding: 0.55rem 0.7rem; font-family: inherit;
+    }
+    .out-box {
+      margin-top: 0.75rem; padding: 0.75rem; border-radius: 6px;
+      background: var(--bg); border: 1px solid var(--accent); color: var(--accent-hi);
+      min-height: 2.6rem; font-size: 0.92rem;
+    }
+  </style>
+</head>
+<body>
+  <header class="top-bar">
+    <div style="display:flex; gap:0.6rem; align-items:center; flex-wrap:wrap;">
+      <a class="btn secondary" href="index.html">← Hub</a>
+      <input id="seedBox" type="text" maxlength="7" style="max-width:150px; padding:0.4rem 0.6rem; font-size:0.95rem;" />
+      <button id="loadSeedBtn" class="btn primary" style="padding:0.45rem 0.8rem;">Sync Seed</button>
+      <button id="resyncBtn" class="btn secondary" style="padding:0.45rem 0.8rem;">Resync Field</button>
+      <a id="fieldLink" class="btn secondary" target="_blank">Open Field Bomb</a>
+    </div>
+    <div style="display:flex; gap:0.6rem; align-items:center;">
+      <span class="subtitle" id="linkBadge">LINK: STANDALONE</span>
+      <button id="muteBtn" class="btn secondary">SFX: ON</button>
+    </div>
+  </header>
+
+  <section class="edge-strip" id="liveBar">
+    <div class="edge-card"><strong>LIVE TIMER</strong><span id="liveTimer">--:--</span></div>
+    <div class="edge-card"><strong>STRIKES</strong><span id="liveStrikes">0 / 3</span></div>
+    <div class="edge-card"><strong>MODULES</strong><span id="liveModules">0 / 4</span></div>
+    <div class="edge-card"><strong>LAST EVENT</strong><span id="liveStatus">Waiting for Field...</span></div>
+  </section>
+
+  <main class="desk-grid">
+    <section class="panel">
+      <h2>03 // Cipher Decoder</h2>
+      <p class="subtitle">Shift = <code>(Batteries % 4) + 1</code>. Enter cipher word &amp; battery count.</p>
+      <div class="tool-row">
+        <input id="cipherInput" type="text" maxlength="4" placeholder="CIPHER (e.g. ASFU)" style="flex:1; text-transform:uppercase;" />
+        <input id="batteryInput" type="number" min="1" max="4" value="2" style="width:80px;" />
+        <button id="decodeBtn" class="btn accent">Decode</button>
+      </div>
+      <div class="out-box" id="cipherOut">Awaiting cipher input...</div>
+    </section>
+
+    <section class="panel">
+      <h2>04 // Error Bus Lookup</h2>
+      <p class="subtitle">Match the back error plate from the 3D bomb to get safety switch states.</p>
+      <div class="tool-row">
+        <select id="errSelect" style="flex:1;">
+          <option value="ERR-104">ERR-104</option>
+          <option value="ERR-209">ERR-209</option>
+          <option value="ERR-317">ERR-317</option>
+          <option value="ERR-482">ERR-482</option>
+        </select>
+        <button id="errBtn" class="btn accent">Lookup</button>
+      </div>
+      <div class="out-box" id="errOut">Select an error code...</div>
+    </section>
+
+    <section class="panel">
+      <h2>01 // Wire Cut Rules</h2>
+      <table>
+        <thead><tr><th>Priority</th><th>Condition</th><th>Cut</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td>Wire 5 is BLACK &amp; serial last digit odd</td><td>Wire 4</td></tr>
+          <tr><td>2</td><td>1 RED wire &amp; &gt;1 YELLOW wires</td><td>Wire 1</td></tr>
+          <tr><td>3</td><td>0 BLACK wires</td><td>Wire 2</td></tr>
+          <tr><td>4</td><td>Fallback</td><td>Wire 3</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="panel">
+      <h2>02 // Keypad Glyph Order</h2>
+      <p class="subtitle">Press the 4 glyphs in left-to-right master order:</p>
+      <div class="out-box" id="glyphOrder">Ω → Ψ → λ → Ϟ → Ж → Φ → ϗ → Ѿ → ҂</div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { getSeedFromURL } from "./js/seed-core.js";
+    import { sfx } from "./js/sfx.js";
+    import { createMissionChannel } from "./js/sync.js";
+
+    const currentSeed = getSeedFromURL();
+    const seedBox = document.getElementById("seedBox");
+    seedBox.value = currentSeed;
+    document.getElementById("fieldLink").href = `field.html?seed=${encodeURIComponent(currentSeed)}`;
+
+    const muteBtn = document.getElementById("muteBtn");
+    const syncMuteLabel = () => {
+      muteBtn.textContent = sfx.isMuted() ? "SFX: OFF" : "SFX: ON";
+    };
+    syncMuteLabel();
+    muteBtn.addEventListener("click", () => {
+      sfx.toggleMute();
+      syncMuteLabel();
+    });
+
+    function formatClock(sec) {
+      const m = String(Math.floor(sec / 60)).padStart(2, "0");
+      const s = String(sec % 60).padStart(2, "0");
+      return `${m}:${s}`;
+    }
+
+    let lastHeartbeat = 0;
+    const linkBadge = document.getElementById("linkBadge");
+
+    function renderTelemetry({ timeLeft, strikes, solved, ended, reason, win }) {
+      lastHeartbeat = Date.now();
+      linkBadge.textContent = "LINK: LIVE";
+      linkBadge.style.color = "#22c55e";
+      if (typeof timeLeft === "number") {
+        document.getElementById("liveTimer").textContent = formatClock(timeLeft);
+      }
+      if (typeof strikes === "number") {
+        document.getElementById("liveStrikes").textContent = `${strikes} / 3`;
+      }
+      if (solved) {
+        const count = Object.values(solved).filter(Boolean).length;
+        document.getElementById("liveModules").textContent = `${count} / 4`;
+      }
+      const statusEl = document.getElementById("liveStatus");
+      if (ended) {
+        statusEl.textContent = win ? `DEFUSED — ${reason}` : `DETONATED — ${reason}`;
+      } else if (reason) {
+        statusEl.textContent = reason;
+      }
+    }
+
+    const sync = createMissionChannel(currentSeed, (msg) => {
+      if (msg.type === "TICK") {
+        renderTelemetry({ timeLeft: msg.timeLeft, strikes: msg.strikes, solved: msg.solved, ended: msg.ended });
+      } else if (msg.type === "STATE") {
+        renderTelemetry({
+          timeLeft: msg.timeLeft,
+          strikes: msg.strikes,
+          solved: msg.solved,
+          ended: msg.ended,
+          reason: msg.lastReason
+        });
+      } else if (msg.type === "ENDED") {
+        renderTelemetry({
+          timeLeft: msg.timeLeft,
+          strikes: msg.strikes,
+          solved: msg.solved,
+          ended: true,
+          win: msg.win,
+          reason: msg.reason
+        });
+      }
+    });
+
+    function requestResync() {
+      sync.post("REQUEST_STATE");
+    }
+
+    document.getElementById("resyncBtn").addEventListener("click", () => {
+      sfx.switchFlip(true);
+      requestResync();
+    });
+
+    setInterval(() => {
+      if (!lastHeartbeat) return;
+      if (Date.now() - lastHeartbeat > 3500) {
+        linkBadge.textContent = "LINK: STALE";
+        linkBadge.style.color = "#fbbf24";
+      }
+    }, 1000);
+
+    requestResync();
+    window.addEventListener("beforeunload", () => sync.close());
+
+    document.getElementById("loadSeedBtn").addEventListener("click", () => {
+      const s = seedBox.value.trim().toUpperCase();
+      sfx.switchFlip(true);
+      sync.close();
+      location.href = `desk.html?seed=${encodeURIComponent(s)}`;
+    });
+
+    const PIN_MAP = {
+      ZERO: "4821", APEX: "7390", BYTE: "1946",
+      VOID: "6205", NODE: "3578", CORE: "8412"
+    };
+
+    document.getElementById("decodeBtn").addEventListener("click", () => {
+      const word = document.getElementById("cipherInput").value.trim().toUpperCase();
+      const bat = Number(document.getElementById("batteryInput").value) || 1;
+      const shift = (bat % 4) + 1;
+      const plain = word.split("").map((ch) => {
+        const code = ch.charCodeAt(0);
+        if (code < 65 || code > 90) return ch;
+        return String.fromCharCode(((code - 65 - shift + 26) % 26) + 65);
+      }).join("");
+      const pin = PIN_MAP[plain] || "NO MATCH";
+      sfx.keypadStep(pin === "NO MATCH" ? 0 : 2);
+      document.getElementById("cipherOut").textContent =
+        `Shift -${shift} → ${plain}  |  PIN: ${pin}`;
+    });
+
+    const ERR_TABLE = {
+      "ERR-104": "Power Rail Fault → SW-A: ON, SW-B: OFF, SW-C: ON",
+      "ERR-209": "Logic Desync → SW-A: OFF, SW-B: ON, SW-C: ON",
+      "ERR-317": "Thermal Overrun → SW-A: ON, SW-B: ON, SW-C: OFF",
+      "ERR-482": "Watchdog Loop → SW-A: OFF, SW-B: OFF, SW-C: ON"
+    };
+
+    function showErr(playCue = false) {
+      const code = document.getElementById("errSelect").value;
+      if (playCue) sfx.keypadStep(1);
+      document.getElementById("errOut").textContent = ERR_TABLE[code];
+    }
+    document.getElementById("errBtn").addEventListener("click", () => showErr(true));
+    showErr(false);
+  </script>
+</body>
+</html>
